@@ -8,7 +8,7 @@ import { useImageParallax } from "@/hooks";
 interface FlagshipData {
   title: string;
   description: string;
-  image: string;
+  video: string;
   product_id: string;
   product_name: string;
 }
@@ -34,7 +34,7 @@ export default function FlagshipSpotlight() {
   const description =
     data?.description ||
     "Heavyweight 400gsm cotton. Hand-numbered. Each piece from Drop 01 carries its own identity — this is the one that started the cult. Limited to 200 units worldwide.";
-  const image = data?.image || "/eg.jpg";
+  const video = data?.video;
   const productName = data?.product_name || "the Rat King";
   const productId = data?.product_id;
   const ctaHref = productId ? `/product-story/${productId}` : "/silhouettes";
@@ -62,19 +62,33 @@ export default function FlagshipSpotlight() {
         {/* Media — parallax frame */}
         <div
           data-parallax-frame
-          className="aspect-[3/4] relative overflow-hidden border border-black/10"
+          className="aspect-video relative overflow-hidden border border-black/10"
         >
           <div
             ref={imgRef}
             className="absolute -inset-[12%] will-change-transform"
             style={{ transform: "translate3d(0, 0, 0)" }}
           >
-            <Image
-              src={image}
-              alt={title}
-              fill
-              className="object-cover object-center"
-            />
+            {video ? (
+              <video
+                key={video}
+                src={video}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                aria-label={title}
+                className="h-full w-full object-cover object-center"
+              />
+            ) : (
+              <Image
+                src="/eg.jpg"
+                alt={title}
+                fill
+                className="object-cover object-center"
+              />
+            )}
           </div>
         </div>
       </div>

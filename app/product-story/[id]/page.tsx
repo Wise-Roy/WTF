@@ -623,53 +623,22 @@ function MobileStory({
   onToggleWishlist: () => void;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const driverRef = useRef<HTMLDivElement>(null);
-  const imageRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const progressBarRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0;
-
-    const update = () => {
-      const driver = driverRef.current;
-      if (!driver) { raf = requestAnimationFrame(update); return; }
-
-      const rect = driver.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const navH = 64;
-      const scrollable = rect.height - vh + navH + 48;
-      const scrolled = -rect.top + navH + 48;
-      const progress = Math.max(0, Math.min(1, scrolled / scrollable));
-      const idx = Math.min(lookCount - 1, Math.floor(progress * lookCount));
-
-      setActiveIndex(idx);
-
-      imageRefs.current.forEach((el, i) => {
-        if (!el) return;
-        el.style.opacity = i === idx ? "1" : "0";
-        if (!prefersReduced) {
-          const localProgress = (progress * lookCount) - idx;
-          const drift = (localProgress - 0.5) * 30;
-          el.style.transform = i === idx ? `translate3d(0, ${drift}px, 0)` : "";
-        }
-      });
-
-      if (progressBarRef.current) {
-        progressBarRef.current.style.width = `${progress * 100}%`;
-      }
-
-      raf = requestAnimationFrame(update);
-    };
-
-    raf = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(raf);
-  }, [lookCount]);
+  // Swipe carousel instead of a scroll-driven stage, so the buy panel sits right below the gallery.
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const onGalleryScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    setActiveIndex(Math.min(lookCount - 1, Math.round(el.scrollLeft / el.clientWidth)));
+  };
+  const goToLook = (i: number) => {
+    const el = galleryRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+  };
 
   return (
     <>
-      {/* Compact header — pt clears the 64px the sticky breadcrumb is shifted down by the fixed navbar */}
-      <div className="px-6 pt-[88px] pb-4">
+      {/* Compact header — pt clears the nav height the sticky breadcrumb is shifted down by (grows with the announcement bar) */}
+      <div className="px-6 pt-[calc(var(--nav-h)+24px)] pb-4">
         <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#DF2877]">
           ✶ {product.prod_label || "DROP 001"}
         </span>
@@ -689,20 +658,15 @@ function MobileStory({
         </div>
       </div>
 
-      {/* Gallery stage (scroll-driven) */}
-      <div
-        ref={driverRef}
-        className="relative"
-        style={{ height: `${lookCount * 80}vh` }}
-      >
-        <div className="sticky top-[calc(64px+48px)] overflow-hidden rounded-lg mx-4" style={{ height: "56vh" }}>
+      {/* Gallery — horizontal swipe */}
+      <div className="relative overflow-hidden rounded-lg mx-4" style={{ height: "56vh" }}>
+        <div
+          ref={galleryRef}
+          onScroll={onGalleryScroll}
+          className="flex h-full overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {images.map((src, i) => (
-            <div
-              key={i}
-              ref={(el) => { imageRefs.current[i] = el; }}
-              className="absolute inset-0 transition-opacity duration-500 will-change-[transform,opacity]"
-              style={{ opacity: i === 0 ? 1 : 0 }}
-            >
+            <div key={i} className="relative h-full w-full shrink-0 snap-center">
               <Image
                 src={src}
                 alt={`${product.prod_name} — look ${i + 1}`}
@@ -721,56 +685,53 @@ function MobileStory({
               </div>
             </div>
           ))}
+        </div>
 
-          {/* HUD */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-[#FFF9D6]/90 backdrop-blur-sm border border-[#1a1a1a]/20 rounded-full px-3 py-1.5 flex items-center gap-2">
-            <div className="flex gap-1">
-              {images.map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    i === activeIndex ? "w-4 bg-[#DF2877]" : "w-1.5 bg-[#1a1a1a]/20"
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="text-[9px] font-bold tracking-wider text-[#1a1a1a]/50 tabular-nums">
-              {String(activeIndex + 1).padStart(2, "0")} / {String(lookCount).padStart(2, "0")}
-            </span>
-          </div>
+        {/* Side arrows */}
+        {activeIndex > 0 && (
+          <button
+            type="button"
+            onClick={() => goToLook(activeIndex - 1)}
+            aria-label="Previous look"
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full bg-[#FFF9D6]/90 backdrop-blur-sm border border-[#1a1a1a]/20 text-[#1a1a1a] font-bold"
+          >
+            &larr;
+          </button>
+        )}
+        {activeIndex < lookCount - 1 && (
+          <button
+            type="button"
+            onClick={() => goToLook(activeIndex + 1)}
+            aria-label="Next look"
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full bg-[#FFF9D6]/90 backdrop-blur-sm border border-[#1a1a1a]/20 text-[#1a1a1a] font-bold"
+          >
+            &rarr;
+          </button>
+        )}
 
-          {/* Progress bar */}
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#1a1a1a]/10">
-            <div ref={progressBarRef} className="h-full bg-[#DF2877]" style={{ width: 0 }} />
+        {/* HUD */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-[#FFF9D6]/90 backdrop-blur-sm border border-[#1a1a1a]/20 rounded-full px-3 py-1.5 flex items-center gap-2">
+          <div className="flex gap-1">
+            {images.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => goToLook(i)}
+                aria-label={`Show look ${i + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  i === activeIndex ? "w-4 bg-[#DF2877]" : "w-1.5 bg-[#1a1a1a]/20"
+                }`}
+              />
+            ))}
           </div>
+          <span className="text-[9px] font-bold tracking-wider text-[#1a1a1a]/50 tabular-nums">
+            {String(activeIndex + 1).padStart(2, "0")} / {String(lookCount).padStart(2, "0")}
+          </span>
         </div>
       </div>
 
-      {/* Details card */}
-      <div className="mx-4 mt-8 bg-white border-2 border-[#1a1a1a] rounded-md p-6" style={{ boxShadow: "5px 5px 0 #FFD9E7" }}>
-        <h2 className="font-heading text-lg uppercase text-[#1a1a1a]">The Details</h2>
-        {[
-          { label: "Fabric", value: product.prod_fabric },
-          { label: "Fit", value: product.prod_fit },
-          { label: "Care", value: product.prod_care },
-        ].filter((s) => s.value).length > 0 && (
-          <div className="mt-4 space-y-3">
-            {[
-              { label: "Fabric", value: product.prod_fabric },
-              { label: "Fit", value: product.prod_fit },
-              { label: "Care", value: product.prod_care },
-            ].filter((s) => s.value).map((spec) => (
-              <div key={spec.label} className="border-t border-[#1a1a1a]/10 pt-2">
-                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#DF2877]">{spec.label}</span>
-                <p className="text-xs text-[#1a1a1a]/70 mt-0.5">{spec.value}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
       {/* Buy panel */}
-      <div className="mx-4 mt-4 bg-white border-2 border-[#1a1a1a] rounded-md p-6 mb-24" style={{ boxShadow: "5px 5px 0 #FFD9E7" }}>
+      <div className="mx-4 mt-6 bg-white border-2 border-[#1a1a1a] rounded-md p-6" style={{ boxShadow: "5px 5px 0 #FFD9E7" }}>
         <SizePicker sizes={sizes} size={size} setSize={setSize} className="mb-5 text-[#1a1a1a]" />
 
         <div className="flex items-center gap-3">
@@ -820,6 +781,29 @@ function MobileStory({
         <p className="mt-4 text-[9px] uppercase tracking-[0.10em] text-[#1a1a1a]/40 text-center font-bold">
           Free shipping over ₹5,000 ✶ 7-day returns ✶ Never restocked
         </p>
+      </div>
+
+      {/* Details card */}
+      <div className="mx-4 mt-4 bg-white border-2 border-[#1a1a1a] rounded-md p-6 mb-24" style={{ boxShadow: "5px 5px 0 #FFD9E7" }}>
+        <h2 className="font-heading text-lg uppercase text-[#1a1a1a]">The Details</h2>
+        {[
+          { label: "Fabric", value: product.prod_fabric },
+          { label: "Fit", value: product.prod_fit },
+          { label: "Care", value: product.prod_care },
+        ].filter((s) => s.value).length > 0 && (
+          <div className="mt-4 space-y-3">
+            {[
+              { label: "Fabric", value: product.prod_fabric },
+              { label: "Fit", value: product.prod_fit },
+              { label: "Care", value: product.prod_care },
+            ].filter((s) => s.value).map((spec) => (
+              <div key={spec.label} className="border-t border-[#1a1a1a]/10 pt-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#DF2877]">{spec.label}</span>
+                <p className="text-xs text-[#1a1a1a]/70 mt-0.5">{spec.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Sticky mobile buy bar */}

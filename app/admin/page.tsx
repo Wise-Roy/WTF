@@ -2522,16 +2522,20 @@ function CollectionHeroPanel() {
 }
 
 /* ─────────────── MAIN CHARACTER TAB ─────────────── */
+// Mirrors the file_size_limit on the "flagship" storage bucket (migration 013).
+const MAX_FLAGSHIP_VIDEO_BYTES = 30 * 1024 * 1024;
+
 function MainCharacterPanel() {
   const [products, setProducts] = useState<DbProduct[]>([]);
   const [form, setForm] = useState({
     product_id: "",
     custom_title: "",
     custom_description: "",
-    selected_image: "",
+    video_url: "",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -2552,7 +2556,7 @@ function MainCharacterPanel() {
               product_id: f.product_id || "",
               custom_title: f.custom_title || "",
               custom_description: f.custom_description || "",
-              selected_image: f.selected_image || "",
+              video_url: f.video_url || "",
             });
           }
           setLoading(false);
@@ -2566,13 +2570,19 @@ function MainCharacterPanel() {
 
   const selectedProduct = products.find((p) => p.id === form.product_id);
 
-  const handleProductChange = (productId: string) => {
-    const prod = products.find((p) => p.id === productId);
-    setForm((p) => ({
-      ...p,
-      product_id: productId,
-      selected_image: prod?.image?.[0] || "",
-    }));
+  const handleVideoUpload = async (file: File) => {
+    if (!["video/mp4", "video/webm"].includes(file.type)) { showToast("MP4 or WebM only"); return; }
+    if (file.size > MAX_FLAGSHIP_VIDEO_BYTES) { showToast("Video must be 30MB or less"); return; }
+    setUploading(true);
+    try {
+      const publicUrl = await uploadFile(file, "flagship");
+      setForm((p) => ({ ...p, video_url: publicUrl }));
+      showToast("Video uploaded — remember to save");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const showToast = (msg: string) => {
@@ -2582,7 +2592,7 @@ function MainCharacterPanel() {
 
   const handleSave = async () => {
     if (!form.product_id) { showToast("Select a product"); return; }
-    if (!form.selected_image) { showToast("Select an image"); return; }
+    if (!form.video_url) { showToast("Upload a video"); return; }
     setSaving(true);
     try {
       const res = await fetch("/api/admin/flagship", {
@@ -2615,14 +2625,14 @@ function MainCharacterPanel() {
         <h2 className="text-xl font-bold">Main Character</h2>
         <button
           onClick={handleSave}
-          disabled={saving || loading}
+          disabled={saving || loading || uploading}
           className="bg-[#C6FF00] text-[#1a1a1a] px-5 py-2.5 text-sm font-bold uppercase tracking-wider rounded hover:brightness-90 transition disabled:opacity-50"
         >
           {saving ? "Saving..." : "Save Changes"}
         </button>
       </div>
       <p className="text-white/40 text-sm mb-8">
-        Select one product to feature in the Flagship Spotlight on the home page. Pick an image from its existing uploads. Title and description are optional — if left empty, product defaults are used.
+        Select one product to feature in the Flagship Spotlight on the home page. Upload one 16:9 video (MP4/WebM, max 30MB). Title and description are optional — if left empty, product defaults are used.
       </p>
 
       {loading ? (
@@ -2642,7 +2652,7 @@ function MainCharacterPanel() {
               </label>
               <select
                 value={form.product_id}
-                onChange={(e) => handleProductChange(e.target.value)}
+                onChange={(e) => setForm((p) => ({ ...p, product_id: e.target.value }))}
                 className={inputClass}
               >
                 <option value="" className="bg-[#1a1a1a]">Select a product...</option>
@@ -2654,37 +2664,24 @@ function MainCharacterPanel() {
               </select>
             </div>
 
-            {/* Image Selection */}
-            {selectedProduct && selectedProduct.image?.length > 0 && (
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-white/50 mb-2">
-                  Select Image <span className="text-red-400">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-3">
-                  {selectedProduct.image.map((img, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setForm((p) => ({ ...p, selected_image: img }))}
-                      className={`relative aspect-[3/4] rounded-lg overflow-hidden border-2 transition-colors ${
-                        form.selected_image === img
-                          ? "border-[#C6FF00]"
-                          : "border-white/10 hover:border-white/30"
-                      }`}
-                    >
-                      <Image src={img} alt={`Product image ${idx + 1}`} fill className="object-cover" />
-                      {form.selected_image === img && (
-                        <div className="absolute inset-0 bg-[#C6FF00]/10 flex items-center justify-center">
-                          <span className="bg-[#C6FF00] text-[#1a1a1a] text-xs font-bold px-2 py-1 rounded">
-                            Selected
-                          </span>
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Video Upload */}
+            <div>
+              <label className="block text-xs uppercase tracking-wider text-white/50 mb-2">
+                Video (16:9, max 30MB) <span className="text-red-400">*</span>
+              </label>
+              <input
+                type="file"
+                accept="video/mp4,video/webm"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleVideoUpload(file);
+                  e.target.value = "";
+                }}
+                className="block w-full text-sm text-white/60 file:mr-4 file:rounded file:border-0 file:bg-[#C6FF00] file:px-4 file:py-2 file:text-sm file:font-bold file:text-[#1a1a1a] hover:file:brightness-90 disabled:opacity-50"
+              />
+              {uploading && <p className="text-xs text-white/40 mt-2">Uploading video...</p>}
+            </div>
 
             {/* Custom Title */}
             <div>
@@ -2737,13 +2734,17 @@ function MainCharacterPanel() {
                   <p className="text-sm text-white/60 line-clamp-4">
                     {form.custom_description || selectedProduct.prod_description}
                   </p>
-                  {form.selected_image && (
-                    <div className="relative aspect-[3/4] rounded-lg overflow-hidden mt-4">
-                      <Image
-                        src={form.selected_image}
-                        alt="Preview"
-                        fill
-                        className="object-cover"
+                  {form.video_url && (
+                    <div className="relative aspect-video rounded-lg overflow-hidden mt-4">
+                      <video
+                        key={form.video_url}
+                        src={form.video_url}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        controls
+                        className="h-full w-full object-cover"
                       />
                     </div>
                   )}

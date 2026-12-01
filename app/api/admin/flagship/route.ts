@@ -23,7 +23,7 @@ export async function GET() {
           product_id: "",
           custom_title: "",
           custom_description: "",
-          selected_image: "",
+          video_url: "",
         },
       },
     });
@@ -38,21 +38,21 @@ export async function PUT(req: NextRequest) {
   }
 
   const body = await req.json();
-  const { product_id, custom_title, custom_description, selected_image } = body;
+  const { product_id, custom_title, custom_description, video_url } = body;
 
   if (!product_id) {
     return NextResponse.json({ success: false, message: "Product selection is required" }, { status: 400 });
   }
 
-  if (!selected_image) {
-    return NextResponse.json({ success: false, message: "Image selection is required" }, { status: 400 });
+  if (!video_url) {
+    return NextResponse.json({ success: false, message: "Video upload is required" }, { status: 400 });
   }
 
   const payload = {
     product_id,
     custom_title: custom_title || "",
     custom_description: custom_description || "",
-    selected_image,
+    video_url,
     updated_at: new Date().toISOString(),
   };
 

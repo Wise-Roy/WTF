@@ -31,7 +31,7 @@ export async function GET() {
       flagship: {
         title: flagship.custom_title || product.prod_name,
         description: flagship.custom_description || product.prod_description,
-        image: flagship.selected_image,
+        video: flagship.video_url,
         product_id: product.id,
         product_name: product.prod_name,
       },
