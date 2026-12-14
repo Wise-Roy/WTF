@@ -9,6 +9,7 @@ export default function PressPage() {
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
   const [images, setImages] = useState<string[]>([]);
+  const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,6 +18,7 @@ export default function PressPage() {
       .then((r) => r.json())
       .then((d) => {
         setImages(d.data?.images || []);
+        setDescription(d.data?.description || "");
         setLoading(false);
       })
       .catch(() => {
@@ -86,6 +88,14 @@ export default function PressPage() {
           </button>
         </div>
       </section>
+
+      {description && (
+        <section className="px-6 md:px-12 lg:px-20 pt-12">
+          <p className="mx-auto max-w-3xl text-center text-white/70 text-base md:text-lg leading-relaxed whitespace-pre-line">
+            {description}
+          </p>
+        </section>
+      )}
 
       {/* Press gallery */}
       <section className="px-6 md:px-12 lg:px-20 py-20">

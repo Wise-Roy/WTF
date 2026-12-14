@@ -2201,6 +2201,84 @@ function OffersPanel() {
   );
 }
 
+/* ─────────────── PRESS DESCRIPTION ─────────────── */
+function PressDescriptionPanel() {
+  const [description, setDescription] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    fetch("/api/admin/press", { signal: ac.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        setDescription(d.data?.description || "");
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
+    return () => ac.abort();
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/press", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description }),
+      });
+      const d = await res.json();
+      showToast(res.ok ? "Description saved" : d.message || "Save failed");
+    } catch {
+      showToast("Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div>
+      {toast && (
+        <div className="fixed top-20 right-6 z-50 bg-[#C6FF00] text-[#1a1a1a] px-6 py-3 rounded-lg shadow-lg text-sm font-bold animate-[fadeIn_0.2s_ease-out]">
+          {toast}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-xl font-bold">Press Description</h2>
+        <button
+          onClick={handleSave}
+          disabled={saving || loading}
+          className="bg-[#C6FF00] text-[#1a1a1a] px-5 py-2.5 text-sm font-bold uppercase tracking-wider rounded hover:brightness-90 transition disabled:opacity-50"
+        >
+          {saving ? "Saving..." : "Save"}
+        </button>
+      </div>
+      <p className="text-white/40 text-sm mb-6">
+        2–3 lines shown under the video on the Press page. Leave empty to hide.
+      </p>
+      <textarea
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        disabled={loading}
+        rows={3}
+        maxLength={400}
+        className="w-full bg-white/5 border border-white/10 rounded px-4 py-2.5 text-white placeholder-white/30 focus:border-[#C6FF00] focus:outline-none transition-colors"
+        placeholder="Describe the video..."
+      />
+      <p className="text-xs text-white/30 mt-1 text-right">{description.length}/400</p>
+    </div>
+  );
+}
+
 /* ─────────────── IMAGE SLOTS TAB (Design page / Press) ─────────────── */
 function ImageSlotsPanel({
   endpoint,
@@ -2830,6 +2908,11 @@ export default function AdminPage() {
               title="Featured In"
               description="Upload press logos for the Featured In band on the home page. One logo stays still; two or more scroll. Transparent PNG/SVG-style logos look best."
             />
+          </div>
+        )}
+        {activeTab === "press" && (
+          <div className="mt-16 pt-10 border-t border-white/10">
+            <PressDescriptionPanel />
           </div>
         )}
         {activeTab === "collection-hero" && <CollectionHeroPanel />}

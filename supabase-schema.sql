@@ -241,6 +241,7 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS prod_quick_info_3 text NOT NULL DE
 
 -- Press page images (10 images stored as jsonb array in hero_settings)
 ALTER TABLE hero_settings ADD COLUMN IF NOT EXISTS press_images jsonb NOT NULL DEFAULT '["","","","","","","","","",""]';
+ALTER TABLE hero_settings ADD COLUMN IF NOT EXISTS press_description text NOT NULL DEFAULT '';
 
 -- Storage bucket for design/press images
 INSERT INTO storage.buckets (id, name, public) VALUES ('designs', 'designs', true) ON CONFLICT DO NOTHING;

@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 export const dynamic = "force-dynamic";
 
 const MAX_IMAGES = 10;
+const MAX_DESCRIPTION = 400;
 
 export async function GET() {
   if (!(await isAdmin())) {
@@ -13,7 +14,7 @@ export async function GET() {
 
   const { data, error } = await supabaseAdmin
     .from("hero_settings")
-    .select("press_images")
+    .select("press_images, press_description")
     .limit(1)
     .single();
 
@@ -27,7 +28,43 @@ export async function GET() {
     : [];
   while (images.length < MAX_IMAGES) images.push("");
 
-  return NextResponse.json({ success: true, data: { images: images.slice(0, MAX_IMAGES) } });
+  return NextResponse.json({
+    success: true,
+    data: { images: images.slice(0, MAX_IMAGES), description: data.press_description || "" },
+  });
+}
+
+export async function PATCH(req: NextRequest) {
+  if (!(await isAdmin())) {
+    return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+  }
+
+  const { description } = (await req.json()) as { description?: unknown };
+  if (typeof description !== "string" || description.length > MAX_DESCRIPTION) {
+    return NextResponse.json(
+      { success: false, message: `Description must be text up to ${MAX_DESCRIPTION} characters` },
+      { status: 400 }
+    );
+  }
+
+  const { data: existing } = await supabaseAdmin
+    .from("hero_settings")
+    .select("id")
+    .limit(1)
+    .single();
+
+  const { error } = existing
+    ? await supabaseAdmin
+        .from("hero_settings")
+        .update({ press_description: description.trim(), updated_at: new Date().toISOString() })
+        .eq("id", existing.id)
+    : await supabaseAdmin.from("hero_settings").insert({ press_description: description.trim() });
+
+  if (error) {
+    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true, message: "Press description saved" });
 }
 
 export async function PUT(req: NextRequest) {

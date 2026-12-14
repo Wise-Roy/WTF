@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const { data, error } = await supabaseAdmin
     .from("hero_settings")
-    .select("press_images")
+    .select("press_images, press_description")
     .limit(1)
     .single();
 
@@ -19,5 +19,5 @@ export async function GET() {
     ? data.press_images.filter(Boolean)
     : [];
 
-  return NextResponse.json({ success: true, data: { images } }, { headers: PUBLIC_CACHE_HEADERS });
+  return NextResponse.json({ success: true, data: { images, description: data.press_description || "" } }, { headers: PUBLIC_CACHE_HEADERS });
 }
